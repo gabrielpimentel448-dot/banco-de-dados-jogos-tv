@@ -13,7 +13,7 @@ chmod +x *.sh
 
 ## 2. Enviar para o GitHub direto pelo Termux
 ```bash
-./push_to_github.sh https://github.com/SEU_USUARIO/SEU_REPO.git
+./push_to_github.sh https://github.com/gabrielpimentel448-dot/banco-de-dados-jogos-tv
 ```
 *(Se o GitHub pedir senha via HTTPS, cole seu Personal Access Token — PAT.)*
 
