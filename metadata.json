@@ -1,0 +1,5 @@
+{
+  "name": "Dados Games v1.0 — Banco Binário Ao Vivo",
+  "description": "Banco de dados binário em tempo real (DGM1 24B + CRC32, SQLite WAL + BLOB, Zstd + XOR/LZ4) para Moto G60 sincronizado com a TV Philco 40.",
+  "requestFramePermissions": []
+}

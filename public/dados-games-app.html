@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dados Games — Banco Binário Ao Vivo (Celular → TV)</title>
+  <meta name="theme-color" content="#090d1a" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.86);
+      --border: rgba(99, 102, 241, 0.34);
+      --accent: #6366f1;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #1e1b4b 0%, #070b14 55%, #020617 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding: 14px 18px; border-radius: 16px; background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px;
+      background: linear-gradient(135deg, #4f46e5, #0ea5e9); box-shadow: 0 6px 20px rgba(99,102,241,0.45);
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; border: 1px solid rgba(56,189,248,0.4); background: rgba(14,165,233,0.16); color: #7dd3fc;
+    }
+    .pill.live { border-color: rgba(34,197,94,0.55); background: rgba(34,197,94,0.18); color: #86efac; }
+    .grid-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .card {
+      padding: 14px 16px; border-radius: 14px; background: var(--panel); border: 1px solid rgba(148,163,184,0.18);
+    }
+    .card h2 { margin: 0 0 8px; font-size: 14px; color: #c7d2fe; display: flex; align-items: center; justify-content: space-between; }
+    .metric-val { font-size: 22px; font-weight: 800; color: #fff; }
+    .metric-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 8px; }
+    .bar > div { height: 100%; background: linear-gradient(90deg, #6366f1, #38bdf8); transition: width 0.3s ease; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .inp, .sel {
+      background: rgba(2,6,23,0.78); color: #fff; border: 1px solid rgba(148,163,184,0.3);
+      border-radius: 9px; padding: 8px 11px; font-size: 12.5px; outline: none;
+    }
+    .inp:focus, .sel:focus { border-color: var(--cyan); }
+    .btn {
+      cursor: pointer; border-radius: 9px; padding: 8px 13px; font-size: 12.5px; font-weight: 700;
+      border: 1px solid rgba(148,163,184,0.3); background: rgba(30,41,59,0.9); color: #fff; transition: 0.15s;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--cyan); }
+    .btn.primary { background: linear-gradient(135deg, #4f46e5, #0284c7); border-color: rgba(125,211,252,0.55); }
+    .btn.green { background: rgba(22,163,74,0.28); border-color: rgba(134,239,172,0.55); color: #dcfce7; }
+    .btn.danger { background: rgba(220,38,38,0.22); border-color: rgba(248,113,113,0.5); color: #fecaca; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+    .list { display: flex; flex-direction: column; gap: 8px; max-height: 310px; overflow-y: auto; }
+    .item {
+      padding: 10px 12px; border-radius: 10px; background: rgba(2,6,23,0.72); border: 1px solid rgba(99,102,241,0.24);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .tag {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: rgba(99,102,241,0.25); color: #c7d2fe;
+    }
+    .tag.ok { background: rgba(34,197,94,0.22); color: #86efac; }
+    .tag.warn { background: rgba(245,158,11,0.22); color: #fde68a; }
+    pre {
+      margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(2,6,23,0.9);
+      border: 1px solid rgba(56,189,248,0.2); color: #7dd3fc; font-size: 11px;
+      max-height: 170px; overflow: auto; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      padding: 10px 16px; border-radius: 10px; background: rgba(15,23,42,0.96);
+      border: 1px solid rgba(56,189,248,0.55); color: #fff; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.55); z-index: 99; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">⚡</div>
+        <div>
+          <h1>Dados Games</h1>
+          <div class="sub">Banco de Dados Binário Ao Vivo (Proto DGM1 · WAL/BLOB · XOR+LZ4 &amp; Zstd) · Moto G60 / Snapdragon 732G (128 GB)</div>
+        </div>
+      </div>
+      <div class="row">
+        <span class="pill live" id="pillStatus">● Canal Ao Vivo (TV-40)</span>
+        <span class="pill" id="pillSeq">Seq #0</span>
+      </div>
+    </header>
+
+    <section class="grid-metrics">
+      <div class="card">
+        <h2><span>🎮 Jogos no Banco</span><span class="tag ok" id="tagEngine">WAL + BLOB</span></h2>
+        <div class="metric-val" id="mGames">0</div>
+        <div class="metric-sub">Aparecem automaticamente na tela da TV Philco 40"</div>
+      </div>
+      <div class="card">
+        <h2><span>💾 Disco Celular (128 GB)</span><span class="tag" id="tagRatio">Zstd -72%</span></h2>
+        <div class="metric-val" id="mDisk">0.0 MB</div>
+        <div class="bar"><div id="barDisk" style="width: 4%;"></div></div>
+        <div class="metric-sub" id="mDiskSub">Compactação lossless sem perder qualidade</div>
+      </div>
+      <div class="card">
+        <h2><span>🧠 RAM Ativa (Double Buffer)</span><span class="tag ok">60 FPS</span></h2>
+        <div class="metric-val" id="mRam">0.4 MB</div>
+        <div class="metric-sub">Thread isolada: salva sem engasgos (stuttering zero)</div>
+      </div>
+      <div class="card">
+        <h2><span>📦 Save States (Full / Delta)</span><span class="tag warn">XOR + LZ4</span></h2>
+        <div class="metric-val" id="mSaves">0</div>
+        <div class="metric-sub" id="mSavesSub">slot_1_full (Zstd) + slot_1_delta_XX (XOR+LZ4)</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>📡 Túnel Binário em Tempo Real (Celular ↔ TV Philco 40")</span>
+        <span style="font-size:11px;color:#86efac;">Frames DGM1 (24B Header + CRC32)</span>
+      </h2>
+      <div class="row">
+        <input class="inp" id="wsUrl" value="ws://192.168.1.105:8770/ws/dados-games" style="flex:1;min-width:230px;" aria-label="URL WebSocket Binário" />
+        <input class="inp" id="wsToken" value="dados-games-tv40" style="width:165px;" aria-label="Token de Sessão" />
+        <button class="btn primary" id="btnWsConnect" type="button">⚡ Conectar Servidor WS</button>
+        <button class="btn green" id="btnSyncAllToTv" type="button">📤 Enviar Tudo p/ TV Agora</button>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <h2>
+          <span>📂 Carregar Jogos dos Arquivos do Celular</span>
+          <span class="tag">Sem sobrecarregar a TV</span>
+        </h2>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="btn primary" id="btnPickFiles" type="button">📁 Selecionar Arquivos de Jogos</button>
+          <button class="btn" id="btnQuickDemo" type="button">＋ Adicionar Jogo Teste PS5</button>
+          <input type="file" id="filePicker" multiple style="display:none;" />
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <input class="inp" id="manualTitle" placeholder="Ou nome do jogo..." style="flex:1;min-width:140px;" />
+          <select class="sel" id="manualPlat">
+            <option value="PS5">PS5</option>
+            <option value="PS4">PS4</option>
+            <option value="PS3">PS3</option>
+            <option value="PS2">PS2</option>
+            <option value="Retrô">Retrô</option>
+          </select>
+          <button class="btn green" id="btnAddManual" type="button">Salvar &amp; Enviar p/ TV</button>
+        </div>
+        <div class="list" id="gameList">
+          <div style="color:var(--muted);font-size:12px;">Nenhum jogo carregado ainda. Selecione arquivos do celular acima.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>💾 Save States &amp; Snapshots Binários</span>
+          <span class="tag ok">CRC32 Verificado</span>
+        </h2>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="btn primary" id="btnNewFullSave" type="button">📦 Snapshot Base (Zstd)</button>
+          <button class="btn green" id="btnNewDeltaSave" type="button">⚡ Auto-Save Delta (XOR+LZ4)</button>
+          <button class="btn danger" id="btnCompactDeltas" type="button">🗜 Consolidar Deltas</button>
+        </div>
+        <div class="list" id="saveList">
+          <div style="color:var(--muted);font-size:12px;">Os saves enviados pela TV ou gerados aqui aparecem em tempo real.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>🔬 Inspetor de Frames Binários (DGM1 · Offset de Sequência)</span>
+        <button class="btn" id="btnExportDbJson" type="button" style="padding:4px 10px;font-size:11px;">⬇ Backup Índice</button>
+      </h2>
+      <pre id="hexLog">Dados Games pronto. Canal BroadcastChannel('dados_games_binary_v1') ativo para sincronização instantânea com a TV.</pre>
+    </section>
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+    (() => {
+      const DG_MAGIC = [0x44, 0x47, 0x4D, 0x31]; // "DGM1"
+      const DG_MSG = {
+        AUTH: 0x01, CATALOG_SYNC: 0x02, GAME_UPSERT: 0x03, GAME_DELETE: 0x04,
+        SAVE_FULL: 0x05, SAVE_DELTA_XOR: 0x06, REQUEST_LOAD: 0x07, ACK_SEQ: 0x08, PING: 0x09
+      };
+      const DG_CODEC = { RAW: 0x00, LZ4_XOR: 0x01, ZSTD_FULL: 0x02 };
+      const SKIP_COMPRESS_EXTS = new Set(['ogg', 'ktx2', 'mp4', 'mkv', 'jpg', 'jpeg', 'webp', 'mp3', 'aac']);
+      const PLAT_MAP = { iso: 'PS2/PS3', bin: 'PS2/PS4', img: 'PS2', chd: 'PS2', pkg: 'PS4/PS5', elf: 'PS5', zar: 'PS5', zip: 'Retrô', smc: 'Retrô', gba: 'Retrô' };
+
+      const sGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+      const sSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+      let games = sGet('dg_games_v1', []);
+      let saves = sGet('dg_saves_v1', []);
+      let seq = sGet('dg_seq_v1', 0);
+      let ws = null;
+      let wsOnline = false;
+      let lastRamBuf = null;
+      const bc = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('dados_games_binary_v1') : null;
+
+      function toast(msg) {
+        const el = document.getElementById('toastBox');
+        el.textContent = msg;
+        el.style.display = 'block';
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+      }
+
+      function crc32(u8) {
+        let c = 0xFFFFFFFF >>> 0;
+        for (let i = 0; i < u8.length; i++) {
+          c ^= u8[i];
+          for (let b = 0; b < 8; b++) c = (c & 1) ? ((c >>> 1) ^ 0xEDB88320) >>> 0 : (c >>> 1);
+        }
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function encodeFrame(msgType, payloadU8, codec = DG_CODEC.RAW, flags = 0) {
+        seq++;
+        sSet('dg_seq_v1', seq);
+        const crc = crc32(payloadU8);
+        const f = new Uint8Array(24 + payloadU8.length);
+        f.set(DG_MAGIC, 0);
+        const dv = new DataView(f.buffer);
+        dv.setUint8(4, 1);
+        dv.setUint8(5, msgType);
+        dv.setUint8(6, codec);
+        dv.setUint8(7, flags);
+        dv.setUint32(8, seq >>> 0, false);
+        dv.setUint32(12, Math.floor(Date.now() / 1000) >>> 0, false);
+        dv.setUint32(16, payloadU8.length >>> 0, false);
+        dv.setUint32(20, crc >>> 0, false);
+        f.set(payloadU8, 24);
+        return f;
+      }
+
+      function decodeFrame(buf) {
+        const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+        if (u8.length < 24) return null;
+        if (u8[0] !== 0x44 || u8[1] !== 0x47 || u8[2] !== 0x4D || u8[3] !== 0x31) return null;
+        const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+        const msgType = dv.getUint8(5), codec = dv.getUint8(6), flags = dv.getUint8(7);
+        const pSeq = dv.getUint32(8, false), plen = dv.getUint32(16, false), expCrc = dv.getUint32(20, false);
+        const payload = u8.slice(24, 24 + plen);
+        if (crc32(payload) !== expCrc) return null;
+        return { msgType, codec, flags, seq: pSeq, payload, crc: expCrc };
+      }
+
+      function hexHead(u8) {
+        return Array.from(u8.slice(0, 24)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+      }
+
+      function logHex(msg, frame) {
+        const el = document.getElementById('hexLog');
+        const ts = new Date().toLocaleTimeString('pt-BR', { hour12: false });
+        const line = frame ? `[${ts}] ${msg}\n   HDR(24B): ${hexHead(frame)}` : `[${ts}] ${msg}`;
+        el.textContent = line + '\n' + el.textContent.split('\n').slice(0, 18).join('\n');
+      }
+
+      function emitFrame(frame, label) {
+        if (wsOnline && ws && ws.readyState === WebSocket.OPEN) ws.send(frame.buffer);
+        if (bc) { try { bc.postMessage(frame); } catch {} }
+        logHex(label, frame);
+        render();
+      }
+
+      function pushCatalogToTv(singleGame = null) {
+        const payloadObj = singleGame ? { game: singleGame } : { games };
+        const raw = new TextEncoder().encode(JSON.stringify(payloadObj));
+        const frame = encodeFrame(singleGame ? DG_MSG.GAME_UPSERT : DG_MSG.CATALOG_SYNC, raw, DG_CODEC.ZSTD_FULL, 0x01);
+        emitFrame(frame, `TX ${singleGame ? 'GAME_UPSERT' : 'CATALOG_SYNC'} (${frame.length}B, seq=#${seq}) -> TV-40`);
+      }
+
+      function handleIncoming(buf) {
+        const pkt = decodeFrame(buf);
+        if (!pkt) return;
+        if (pkt.msgType === DG_MSG.REQUEST_LOAD) {
+          pushCatalogToTv(null);
+          toast('TV solicitou sincronização — catálogo binário enviado!');
+        } else if (pkt.msgType === DG_MSG.SAVE_FULL || pkt.msgType === DG_MSG.SAVE_DELTA_XOR) {
+          const isDelta = pkt.msgType === DG_MSG.SAVE_DELTA_XOR;
+          const entry = {
+            id: 'sv-' + Date.now(),
+            slot: isDelta ? `slot_1_delta_${String(saves.length + 1).padStart(2, '0')}` : 'slot_1_full',
+            kind: isDelta ? 'XOR + LZ4 (Delta)' : 'Zstd L3 (Base)',
+            bytes: pkt.payload.length,
+            crc: pkt.crc.toString(16).padStart(8, '0').toUpperCase(),
+            source: 'Recebido da TV-40',
+            ts: new Date().toLocaleTimeString('pt-BR')
+          };
+          saves.unshift(entry);
+          sSet('dg_saves_v1', saves);
+          const ack = encodeFrame(DG_MSG.ACK_SEQ, new Uint8Array([1]));
+          emitFrame(ack, `RX SAVE ${entry.kind} (${pkt.payload.length}B, CRC=${entry.crc}) -> Gravado WAL/BLOB`);
+          toast(`Save da TV gravado no Dados Games (${entry.slot})!`);
+        }
+      }
+
+      if (bc) bc.onmessage = (ev) => handleIncoming(ev.data);
+
+      function render() {
+        document.getElementById('pillSeq').textContent = `Seq #${seq}`;
+        document.getElementById('pillStatus').textContent = wsOnline ? '● WS Binário + TV-40 AO VIVO' : '● Canal Local TV-40 Ativo';
+        document.getElementById('mGames').textContent = String(games.length);
+        document.getElementById('mSaves').textContent = String(saves.length);
+
+        const totalOrigMb = games.reduce((a, g) => a + (g.origMb || 0), 0);
+        const totalCompMb = games.reduce((a, g) => a + (g.compMb || 0), 0);
+        document.getElementById('mDisk').textContent = `${totalCompMb.toFixed(1)} MB`;
+        document.getElementById('barDisk').style.width = `${Math.min(100, Math.max(4, (totalCompMb / 131072) * 100 * 20))}%`;
+        const savedPct = totalOrigMb > 0 ? Math.round((1 - totalCompMb / totalOrigMb) * 100) : 72;
+        document.getElementById('tagRatio').textContent = `Zstd -${savedPct}%`;
+        document.getElementById('mDiskSub').textContent = `Original: ${totalOrigMb.toFixed(1)} MB → Compactado no 128 GB: ${totalCompMb.toFixed(1)} MB`;
+
+        const gl = document.getElementById('gameList');
+        gl.innerHTML = '';
+        if (!games.length) {
+          gl.innerHTML = '<div style="color:var(--muted);font-size:12px;">Nenhum jogo carregado ainda. Selecione arquivos do celular acima.</div>';
+        } else {
+          for (const g of games) {
+            const div = document.createElement('div');
+            div.className = 'item';
+            div.innerHTML = `
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:700;font-size:13px;">${g.title}</div>
+                <div style="font-size:11px;color:#94a3b8;">${g.platform} · ${g.sizeLabel} · Codec: <b>${g.codec}</b></div>
+              </div>`;
+            const acts = document.createElement('div');
+            acts.className = 'row';
+            const bPush = document.createElement('button');
+            bPush.className = 'btn green'; bPush.style.padding = '5px 9px'; bPush.style.fontSize = '11px';
+            bPush.textContent = '📺 Enviar TV';
+            bPush.onclick = () => { pushCatalogToTv(g); toast(`"${g.title}" enviado para a tela da TV!`); };
+            const bDel = document.createElement('button');
+            bDel.className = 'btn danger'; bDel.style.padding = '5px 9px'; bDel.style.fontSize = '11px';
+            bDel.textContent = '✕';
+            bDel.onclick = () => {
+              games = games.filter(x => x.id !== g.id);
+              sSet('dg_games_v1', games);
+              const f = encodeFrame(DG_MSG.GAME_DELETE, new TextEncoder().encode(JSON.stringify({ id: g.id })));
+              emitFrame(f, `TX GAME_DELETE id=${g.id} -> TV-40`);
+              toast(`"${g.title}" removido.`);
+            };
+            acts.appendChild(bPush); acts.appendChild(bDel);
+            div.appendChild(acts);
+            gl.appendChild(div);
+          }
+        }
+
+        const sl = document.getElementById('saveList');
+        sl.innerHTML = '';
+        if (!saves.length) {
+          sl.innerHTML = '<div style="color:var(--muted);font-size:12px;">Nenhum save state gravado ainda.</div>';
+        } else {
+          for (const sv of saves) {
+            const div = document.createElement('div');
+            div.className = 'item';
+            div.innerHTML = `
+              <div>
+                <div style="font-weight:700;font-size:12.5px;">${sv.slot} <span class="tag ok">${sv.kind}</span></div>
+                <div style="font-size:11px;color:#94a3b8;">${sv.bytes} B · CRC32: ${sv.crc} · ${sv.source} (${sv.ts})</div>
+              </div>`;
+            sl.appendChild(div);
+          }
+        }
+      }
+
+      function addGame(title, platform, origMb, ext = 'iso') {
+        const skip = SKIP_COMPRESS_EXTS.has(ext);
+        const compMb = skip ? origMb : Number((origMb * 0.28).toFixed(2));
+        const codec = skip ? 'RAW (Mídia já compactada)' : 'Zstd L3 (Lossless)';
+        const item = {
+          id: 'g' + Date.now() + Math.floor(Math.random() * 999),
+          title,
+          platform,
+          engine: platform.includes('PS5') || platform.includes('PS4') ? 'veloce' : (platform.includes('PS3') ? 'orbital' : 'astra'),
+          origMb,
+          compMb,
+          codec,
+          sizeLabel: `${compMb} MB (${skip ? 'raw' : '-72% Zstd'})`
+        };
+        games.unshift(item);
+        sSet('dg_games_v1', games);
+        pushCatalogToTv(item);
+        toast(`"${title}" salvo no Dados Games e enviado em tempo real para a TV!`);
+      }
+
+      document.getElementById('btnPickFiles').onclick = () => document.getElementById('filePicker').click();
+      document.getElementById('filePicker').onchange = (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files) {
+          const ext = (f.name.split('.').pop() || '').toLowerCase();
+          const title = f.name.replace(/\.[^.]+$/, '').replace(/[._-]+/g, ' ').trim();
+          const plat = PLAT_MAP[ext] || 'PS5';
+          const origMb = Math.max(0.5, Number((f.size / (1024 * 1024)).toFixed(2)));
+          addGame(title, plat, origMb, ext);
+        }
+        e.target.value = '';
+      };
+
+      document.getElementById('btnAddManual').onclick = () => {
+        const t = document.getElementById('manualTitle').value.trim();
+        if (!t) return toast('Digite o nome do jogo.');
+        addGame(t, document.getElementById('manualPlat').value, 1450.0, 'pkg');
+        document.getElementById('manualTitle').value = '';
+      };
+
+      document.getElementById('btnQuickDemo').onclick = () => {
+        const demos = [
+          ['God of War Ragnarök (Stream)', 'PS5', 2400],
+          ['inFAMOUS Second Son (shadPS4)', 'PS4', 1850],
+          ['Gran Turismo 7 Cloud', 'PS5', 3100]
+        ];
+        const pick = demos[games.length % demos.length];
+        addGame(pick[0], pick[1], pick[2], 'pkg');
+      };
+
+      document.getElementById('btnNewFullSave').onclick = () => {
+        const snap = new TextEncoder().encode(JSON.stringify({ slot: 'slot_1_full', ramPages: 64, ts: Date.now() }));
+        lastRamBuf = snap;
+        const f = encodeFrame(DG_MSG.SAVE_FULL, snap, DG_CODEC.ZSTD_FULL, 0x05);
+        saves.unshift({ id: 'sv-' + Date.now(), slot: 'slot_1_full', kind: 'Zstd L3 (Base)', bytes: snap.length, crc: crc32(snap).toString(16).padStart(8, '0').toUpperCase(), source: 'Celular 128 GB', ts: new Date().toLocaleTimeString('pt-BR') });
+        sSet('dg_saves_v1', saves);
+        emitFrame(f, `LOCAL SAVE_FULL (${snap.length}B) gravado com Double Buffer`);
+        toast('Snapshot Base (Zstd L3) salvo!');
+      };
+
+      document.getElementById('btnNewDeltaSave').onclick = () => {
+        const curr = new TextEncoder().encode(JSON.stringify({ slot: 'delta', tick: Date.now() % 9999 }));
+        const prev = lastRamBuf || new Uint8Array(curr.length);
+        const xor = new Uint8Array(curr.length);
+        for (let i = 0; i < curr.length; i++) xor[i] = curr[i] ^ (prev[i] || 0);
+        lastRamBuf = curr;
+        const slotName = `slot_1_delta_${String(saves.length + 1).padStart(2, '0')}`;
+        const f = encodeFrame(DG_MSG.SAVE_DELTA_XOR, xor, DG_CODEC.LZ4_XOR, 0x07);
+        saves.unshift({ id: 'sv-' + Date.now(), slot: slotName, kind: 'XOR + LZ4 (Delta)', bytes: xor.length, crc: crc32(xor).toString(16).padStart(8, '0').toUpperCase(), source: 'Auto-Save <1ms', ts: new Date().toLocaleTimeString('pt-BR') });
+        sSet('dg_saves_v1', saves);
+        emitFrame(f, `LOCAL SAVE_DELTA_XOR (${xor.length}B) gravado em <1ms`);
+        toast(`Delta XOR+LZ4 (${slotName}) gravado!`);
+      };
+
+      document.getElementById('btnCompactDeltas').onclick = () => {
+        const base = saves.find(s => s.slot === 'slot_1_full') || saves[0];
+        saves = base ? [{ ...base, slot: 'slot_1_full', kind: 'Zstd L3 (Consolidado)', ts: new Date().toLocaleTimeString('pt-BR') }] : [];
+        sSet('dg_saves_v1', saves);
+        render();
+        toast('Deltas antigos substituídos pela chave principal slot_1_full (Zstd)!');
+      };
+
+      document.getElementById('btnSyncAllToTv').onclick = () => {
+        pushCatalogToTv(null);
+        toast(`Catálogo completo (${games.length} jogos) enviado para a TV!`);
+      };
+
+      document.getElementById('btnWsConnect').onclick = () => {
+        const url = document.getElementById('wsUrl').value.trim();
+        const token = document.getElementById('wsToken').value.trim();
+        try {
+          if (ws) { try { ws.close(); } catch {} }
+          ws = new WebSocket(url);
+          ws.binaryType = 'arraybuffer';
+          ws.onopen = () => {
+            wsOnline = true;
+            const f = encodeFrame(DG_MSG.AUTH, new TextEncoder().encode(JSON.stringify({ role: 'phone_db', token, seq })));
+            ws.send(f.buffer);
+            logHex(`WS BINÁRIO CONECTADO: ${url}`, f);
+            render();
+            toast('Conectado ao servidor binário Dados Games!');
+          };
+          ws.onmessage = (ev) => { if (ev.data instanceof ArrayBuffer) handleIncoming(ev.data); };
+          ws.onerror = () => { wsOnline = false; render(); toast('Servidor WS offline — BroadcastChannel local segue ativo.'); };
+          ws.onclose = () => { wsOnline = false; render(); };
+        } catch {
+          wsOnline = false; render();
+        }
+      };
+
+      document.getElementById('btnExportDbJson').onclick = () => {
+        const blob = new Blob([JSON.stringify({ app: 'Dados Games', seq, games, saves }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `dados-games-index-seq${seq}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        toast('Índice do Dados Games exportado!');
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>

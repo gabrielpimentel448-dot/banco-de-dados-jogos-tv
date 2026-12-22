@@ -1,0 +1,27 @@
+name: CI - Dados Games v1.0
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Syntax check Python server
+        run: python3 -m compileall -q server_python
+      - name: Run Dados Games DGM1 & WAL tests
+        run: |
+          python3 - << 'PY'
+          import sys
+          sys.path.insert(0, 'server_python')
+          import test_dados_games as t
+          t.test_dgm1_binary_frame_roundtrip()
+          t.test_wal_store_full_snapshot_and_xor_delta_and_seq_replay()
+          print('ALL DADOS GAMES TESTS PASSED')
+          PY
