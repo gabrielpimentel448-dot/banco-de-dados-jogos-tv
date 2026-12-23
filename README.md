@@ -23,4 +23,4 @@ chmod +x *.sh
 - **Compressão sem perdas:** Snapshot Base (`Zstd` nível 3), Auto-Save / Rewind (`XOR + LZ4` com Double Buffering em thread separada) e skip automático (`RAW`) para mídias já compactadas.
 - `public/dados-games-app.html` — Interface móvel completa.
 - `server_python/` — Servidor WebSocket binário (`dados_games_binary_server.py`) + testes (`test_dados_games.py`).
-- `android_app_kotlin/` — Classes nativas Android Kotlin (`DadosGamesProtocol.kt`, `DadosGamesWalStore.kt`, `DadosGamesLiveBridge.kt`).
+- `android_app_kotlin/` — Classes nativas Android 11 Kotlin (`DadosGamesProtocol.kt`, `DadosGamesWalStore.kt`, `DadosGamesLiveBridge.kt`).
