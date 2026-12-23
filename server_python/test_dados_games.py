@@ -1,3 +1,4 @@
+import tempfile
 from pathlib import Path
 import dados_games_binary_server as dg
 
@@ -12,8 +13,8 @@ def test_dgm1_binary_frame_roundtrip():
     assert dec["payload"] == payload
 
 
-def test_wal_store_full_snapshot_and_xor_delta_and_seq_replay(tmp_path: Path):
-    store = dg.DadosGamesWalStore(tmp_path / "dados_games.db")
+def _run_wal_checks(base_dir: Path):
+    store = dg.DadosGamesWalStore(base_dir / "dados_games.db")
     try:
         # 1. Game upsert + smart media skip
         r_pkg = store.upsert_game("gow5", "God of War", "PS5", b"A" * 8192, ext=".pkg")
@@ -46,3 +47,17 @@ def test_wal_store_full_snapshot_and_xor_delta_and_seq_replay(tmp_path: Path):
         assert len(missed) == 1 and missed[0] == f2
     finally:
         store.close()
+
+
+def test_wal_store_full_snapshot_and_xor_delta_and_seq_replay(tmp_path: Path | None = None):
+    if tmp_path is None:
+        with tempfile.TemporaryDirectory() as td:
+            _run_wal_checks(Path(td))
+    else:
+        _run_wal_checks(Path(tmp_path))
+
+
+if __name__ == "__main__":
+    test_dgm1_binary_frame_roundtrip()
+    test_wal_store_full_snapshot_and_xor_delta_and_seq_replay()
+    print("ALL DADOS GAMES TESTS PASSED")
