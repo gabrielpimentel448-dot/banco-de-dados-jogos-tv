@@ -119,11 +119,6 @@ object GameCatalogStore {
         catalogFile(context).writeText(arr.toString(2), Charsets.UTF_8)
     }
 
-    /**
-     * Contrato 100% compativel com LiveLibraryClient / TvGameItem do app Philco 40 PS5 GameHub TV:
-     * - version (Int) -> dispara atualizacao ao vivo na TV (ver != lastVersion)
-     * - games[] com: id, name, platform, sizeMb, sizeBytes, pcPath, url
-     */
     fun toLibraryJson(context: Context): String {
         val ip = NetworkUtils.getLocalWifiIp(context)
         val port = DadosGamesServerService.HTTP_WS_PORT

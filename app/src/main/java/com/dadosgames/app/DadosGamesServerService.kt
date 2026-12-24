@@ -72,6 +72,7 @@ class DadosGamesServerService : Service() {
             isRunning = true
             acquireMulticastLock()
             executor.execute { runDiscoveryLoop() }
+            executor.execute { runAutoBeaconLoop() }
             executor.execute { runHttpAndWsServer() }
         }
         return START_STICKY
@@ -97,6 +98,24 @@ class DadosGamesServerService : Service() {
         } catch (_: Exception) {}
     }
 
+    private fun runAutoBeaconLoop() {
+        while (running.get()) {
+            try {
+                val st = AutoWifiNetworkEngine.getStatus(this)
+                if (st.connected && st.ipAddress != "127.0.0.1") {
+                    val msg = "$DISCOVERY_PREFIX|${st.ipAddress}|$HTTP_WS_PORT".toByteArray(Charsets.UTF_8)
+                    DatagramSocket().use { sock ->
+                        sock.broadcast = true
+                        for (target in AutoWifiNetworkEngine.getBroadcastTargets(this)) {
+                            sock.send(DatagramPacket(msg, msg.size, target, DISCOVERY_UDP_PORT))
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            try { Thread.sleep(3000) } catch (_: InterruptedException) { break }
+        }
+    }
+
     private fun runDiscoveryLoop() {
         try {
             val sock = DatagramSocket(null).apply {
@@ -111,7 +130,7 @@ class DadosGamesServerService : Service() {
                 sock.receive(packet)
                 val msg = String(packet.data, 0, packet.length, Charsets.UTF_8).trim()
                 if (msg == DISCOVERY_REQUEST) {
-                    val ip = NetworkUtils.getLocalWifiIp(this)
+                    val ip = AutoWifiNetworkEngine.getStatus(this).ipAddress
                     val reply = "$DISCOVERY_PREFIX|$ip|$HTTP_WS_PORT".toByteArray(Charsets.UTF_8)
                     sock.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
                 }
@@ -162,18 +181,18 @@ class DadosGamesServerService : Service() {
 
             when {
                 method == "GET" && path == "/api/health" -> {
+                    val st = AutoWifiNetworkEngine.getStatus(this)
                     val resp = JSONObject()
                         .put("status", "ok")
                         .put("role", "phone_db")
-                        .put("ip", NetworkUtils.getLocalWifiIp(this))
+                        .put("ip", st.ipAddress)
+                        .put("internet", st.hasInternet)
                         .put("port", HTTP_WS_PORT)
                         .put("gamesCount", GameCatalogStore.listGames(this).size)
                         .toString()
                     writeHttpJson(output, 200, resp)
                 }
-                method == "GET" && path == "/api/library" -> {
-                    writeHttpJson(output, 200, GameCatalogStore.toLibraryJson(this))
-                }
+                method == "GET" && path == "/api/library" -> writeHttpJson(output, 200, GameCatalogStore.toLibraryJson(this))
                 method == "GET" && path.startsWith("/api/games/") && path.endsWith("/download") -> {
                     val id = path.removePrefix("/api/games/").removeSuffix("/download").trim('/')
                     streamGameToTv(output, id)
@@ -184,9 +203,7 @@ class DadosGamesServerService : Service() {
                     if (raw.startsWith("{")) {
                         currentConfigJson = raw
                         writeHttpJson(output, 200, """{"ok":true,"version":${GameCatalogStore.getVersion(this)}}""")
-                    } else {
-                        writeHttpJson(output, 400, """{"ok":false,"error":"JSON invalido"}""")
-                    }
+                    } else writeHttpJson(output, 400, """{"ok":false,"error":"JSON invalido"}""")
                 }
                 else -> writeHttpJson(output, 404, """{"error":"Rota nao encontrada"}""")
             }
@@ -210,12 +227,7 @@ class DadosGamesServerService : Service() {
         inputStream.use { stream ->
             val safeName = game.name.replace("\"", "_")
             val lenHeader = if (game.sizeBytes > 0L) "Content-Length: ${game.sizeBytes}\r\n" else ""
-            val header = "HTTP/1.1 200 OK\r\n" +
-                "Content-Type: application/octet-stream\r\n" +
-                "Content-Disposition: attachment; filename=\"$safeName\"\r\n" +
-                lenHeader +
-                "Access-Control-Allow-Origin: *\r\n" +
-                "Connection: close\r\n\r\n"
+            val header = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"$safeName\"\r\n${lenHeader}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
             output.write(header.toByteArray(Charsets.UTF_8))
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -323,21 +335,21 @@ class DadosGamesServerService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val ip = NetworkUtils.getLocalWifiIp(this)
+        val st = AutoWifiNetworkEngine.getStatus(this)
         val count = GameCatalogStore.listGames(this).size
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Dados Games Servidor Local", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Dados Games Wi-Fi Automatico", NotificationManager.IMPORTANCE_LOW))
             return Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("Dados Games v1.0 • $count jogos")
-                .setContentText("Wi-Fi ativo: http://$ip:$HTTP_WS_PORT")
+                .setContentText("${st.transport} OK • ${st.ipAddress}:$HTTP_WS_PORT")
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .build()
         }
         @Suppress("DEPRECATION")
         return Notification.Builder(this)
             .setContentTitle("Dados Games v1.0 • $count jogos")
-            .setContentText("Wi-Fi ativo: http://$ip:$HTTP_WS_PORT")
+            .setContentText("${st.transport} OK • ${st.ipAddress}:$HTTP_WS_PORT")
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
             .build()
     }
