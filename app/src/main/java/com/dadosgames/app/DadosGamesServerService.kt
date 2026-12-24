@@ -6,11 +6,11 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.util.Base64
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -23,7 +23,6 @@ import java.net.Socket
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 class DadosGamesServerService : Service() {
 
@@ -38,20 +37,21 @@ class DadosGamesServerService : Service() {
         private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
         @Volatile
-        var libraryJsonProvider: (() -> String)? = null
+        var isRunning: Boolean = false
+            private set
 
         fun start(context: Context) {
             val intent = Intent(context, DadosGamesServerService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+            else context.startService(intent)
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, DadosGamesServerService::class.java))
         }
     }
 
     private val running = AtomicBoolean(false)
-    private val catalogVersion = AtomicInteger(1)
     private val executor = Executors.newCachedThreadPool()
     private var httpServer: ServerSocket? = null
     private var udpDiscovery: DatagramSocket? = null
@@ -69,6 +69,7 @@ class DadosGamesServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIF_ID, buildNotification())
         if (running.compareAndSet(false, true)) {
+            isRunning = true
             acquireMulticastLock()
             executor.execute { runDiscoveryLoop() }
             executor.execute { runHttpAndWsServer() }
@@ -78,6 +79,7 @@ class DadosGamesServerService : Service() {
 
     override fun onDestroy() {
         running.set(false)
+        isRunning = false
         try { httpServer?.close() } catch (_: Exception) {}
         try { udpDiscovery?.close() } catch (_: Exception) {}
         try { if (multicastLock?.isHeld == true) multicastLock?.release() } catch (_: Exception) {}
@@ -133,7 +135,7 @@ class DadosGamesServerService : Service() {
 
     private fun handleClient(socket: Socket) {
         try {
-            socket.soTimeout = 15_000
+            socket.soTimeout = 30_000
             val input = BufferedInputStream(socket.getInputStream())
             val output = socket.getOutputStream()
             val headerBytes = readHttpHeaders(input) ?: return
@@ -163,27 +165,25 @@ class DadosGamesServerService : Service() {
                     val resp = JSONObject()
                         .put("status", "ok")
                         .put("role", "phone_db")
-                        .put("protocol", "DGM1")
                         .put("ip", NetworkUtils.getLocalWifiIp(this))
                         .put("port", HTTP_WS_PORT)
+                        .put("gamesCount", GameCatalogStore.listGames(this).size)
                         .toString()
                     writeHttpJson(output, 200, resp)
                 }
                 method == "GET" && path == "/api/library" -> {
-                    val payload = libraryJsonProvider?.invoke() ?: JSONObject()
-                        .put("version", catalogVersion.get())
-                        .put("role", "phone_db")
-                        .put("games", JSONArray())
-                        .toString()
-                    writeHttpJson(output, 200, payload)
+                    writeHttpJson(output, 200, GameCatalogStore.toLibraryJson(this))
+                }
+                method == "GET" && path.startsWith("/api/games/") && path.endsWith("/download") -> {
+                    val id = path.removePrefix("/api/games/").removeSuffix("/download").trim('/')
+                    streamGameToTv(output, id)
                 }
                 method == "GET" && path == "/api/config" -> writeHttpJson(output, 200, currentConfigJson)
                 method == "POST" && path == "/api/config" -> {
                     val raw = bodyBytes.toString(Charsets.UTF_8).trim()
                     if (raw.startsWith("{")) {
                         currentConfigJson = raw
-                        catalogVersion.incrementAndGet()
-                        writeHttpJson(output, 200, """{"ok":true,"version":${catalogVersion.get()}}""")
+                        writeHttpJson(output, 200, """{"ok":true,"version":${GameCatalogStore.getVersion(this)}}""")
                     } else {
                         writeHttpJson(output, 400, """{"ok":false,"error":"JSON invalido"}""")
                     }
@@ -196,25 +196,53 @@ class DadosGamesServerService : Service() {
         }
     }
 
+    private fun streamGameToTv(output: OutputStream, id: String) {
+        val game = GameCatalogStore.getById(this, id)
+        if (game == null) {
+            writeHttpJson(output, 404, """{"error":"Jogo nao encontrado"}""")
+            return
+        }
+        val inputStream = try { contentResolver.openInputStream(Uri.parse(game.uriString)) } catch (_: Exception) { null }
+        if (inputStream == null) {
+            writeHttpJson(output, 410, """{"error":"Permissao expirada. Reimporte o arquivo no celular."}""")
+            return
+        }
+        inputStream.use { stream ->
+            val safeName = game.name.replace("\"", "_")
+            val lenHeader = if (game.sizeBytes > 0L) "Content-Length: ${game.sizeBytes}\r\n" else ""
+            val header = "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: application/octet-stream\r\n" +
+                "Content-Disposition: attachment; filename=\"$safeName\"\r\n" +
+                lenHeader +
+                "Access-Control-Allow-Origin: *\r\n" +
+                "Connection: close\r\n\r\n"
+            output.write(header.toByteArray(Charsets.UTF_8))
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read <= 0) break
+                output.write(buffer, 0, read)
+            }
+            output.flush()
+        }
+    }
+
     private fun handleWebSocketUpgrade(socket: Socket, input: BufferedInputStream, output: OutputStream, headers: Map<String, String>) {
         val key = headers["sec-websocket-key"] ?: return
         val accept = Base64.encodeToString(
             MessageDigest.getInstance("SHA-1").digest((key + WS_GUID).toByteArray(Charsets.UTF_8)),
             Base64.NO_WRAP
         )
-        val response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n"
-        output.write(response.toByteArray(Charsets.UTF_8))
+        output.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n".toByteArray(Charsets.UTF_8))
         output.flush()
         socket.soTimeout = 0
-
-        sendWsFrame(output, 0x1, JSONObject().put("type", "MSG_AUTH_OK").put("role", "phone_db").put("token", AUTH_TOKEN).toString().toByteArray(Charsets.UTF_8))
-
+        sendWsFrame(output, 0x1, GameCatalogStore.toLibraryJson(this).toByteArray(Charsets.UTF_8))
         while (running.get() && !socket.isClosed) {
             val frame = readWsFrame(input) ?: break
             when (frame.first) {
                 0x8 -> break
                 0x9 -> sendWsFrame(output, 0xA, frame.second)
-                0x1 -> sendWsFrame(output, 0x1, """{"type":"MSG_ACK","size":${frame.second.size}}""".toByteArray(Charsets.UTF_8))
+                0x1 -> sendWsFrame(output, 0x1, GameCatalogStore.toLibraryJson(this).toByteArray(Charsets.UTF_8))
                 0x2 -> sendWsFrame(output, 0x1, """{"type":"DGM1_FRAME_OK","size":${frame.second.size}}""".toByteArray(Charsets.UTF_8))
             }
         }
@@ -224,8 +252,7 @@ class DadosGamesServerService : Service() {
         val out = ByteArrayOutputStream()
         var matched = 0
         while (true) {
-            val b = input.read()
-            if (b == -1) return null
+            val b = input.read(); if (b == -1) return null
             out.write(b)
             matched = when {
                 (matched == 0 || matched == 2) && b == '\r'.code -> matched + 1
@@ -250,7 +277,7 @@ class DadosGamesServerService : Service() {
 
     private fun writeHttpJson(output: OutputStream, status: Int, json: String) {
         val body = json.toByteArray(Charsets.UTF_8)
-        val statusText = if (status == 200) "OK" else if (status == 400) "Bad Request" else "Not Found"
+        val statusText = when (status) { 200 -> "OK"; 400 -> "Bad Request"; 410 -> "Gone"; else -> "Not Found" }
         val header = "HTTP/1.1 $status $statusText\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${body.size}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
         output.write(header.toByteArray(Charsets.UTF_8))
         output.write(body)
@@ -277,9 +304,7 @@ class DadosGamesServerService : Service() {
         if (len > 4 * 1024 * 1024) return null
         val mask = if (masked) readExact(input, 4) else ByteArray(0)
         val payload = readExact(input, len.toInt())
-        if (masked) {
-            for (i in payload.indices) payload[i] = (payload[i].toInt() xor mask[i % 4].toInt()).toByte()
-        }
+        if (masked) for (i in payload.indices) payload[i] = (payload[i].toInt() xor mask[i % 4].toInt()).toByte()
         return opcode to payload
     }
 
@@ -299,18 +324,19 @@ class DadosGamesServerService : Service() {
 
     private fun buildNotification(): Notification {
         val ip = NetworkUtils.getLocalWifiIp(this)
+        val count = GameCatalogStore.listGames(this).size
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Dados Games Servidor Local", NotificationManager.IMPORTANCE_LOW))
             return Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("Dados Games v1.0 Online")
-                .setContentText("Wi-Fi ativo: http://$ip:$HTTP_WS_PORT (UDP $DISCOVERY_UDP_PORT)")
+                .setContentTitle("Dados Games v1.0 • $count jogos")
+                .setContentText("Wi-Fi ativo: http://$ip:$HTTP_WS_PORT")
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .build()
         }
         @Suppress("DEPRECATION")
         return Notification.Builder(this)
-            .setContentTitle("Dados Games v1.0 Online")
+            .setContentTitle("Dados Games v1.0 • $count jogos")
             .setContentText("Wi-Fi ativo: http://$ip:$HTTP_WS_PORT")
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
             .build()
