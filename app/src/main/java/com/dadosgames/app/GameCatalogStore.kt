@@ -113,6 +113,7 @@ object GameCatalogStore {
                     .put("uri", g.uriString)
                     .put("sizeBytes", g.sizeBytes)
                     .put("platform", g.platform)
+                    .put("system", g.platform)
                     .put("addedAt", g.addedAt)
             )
         }
@@ -132,6 +133,7 @@ object GameCatalogStore {
                     .put("id", g.id)
                     .put("name", g.name)
                     .put("platform", g.platform)
+                    .put("system", g.platform)
                     .put("sizeMb", sizeMb)
                     .put("sizeBytes", g.sizeBytes)
                     .put("pcPath", downloadUrl)
@@ -145,6 +147,7 @@ object GameCatalogStore {
             .put("role", "phone_db")
             .put("count", list.size)
             .put("baseUrl", "http://$ip:$port")
+            .put("config", JSONObject().put("quality", "1080p60").put("codec", "CODEC_ZSTD_FULL").put("token", DadosGamesServerService.AUTH_TOKEN))
             .put("games", gamesArr)
             .toString()
     }
