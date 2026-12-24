@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Fundo preto puro -->
+    <path
+        android:fillColor="#03050C"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Moldura arredondada azul/violeta -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#3B82F6"
+        android:strokeWidth="2.8"
+        android:pathData="M22,12 L86,12 C92,12 96,16 96,22 L96,86 C96,92 92,96 86,96 L22,96 C16,96 12,92 12,86 L12,22 C12,16 16,12 22,12 Z" />
+    <!-- Lamina esquerda -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="miter"
+        android:pathData="M26,24 L30,30 L34,84 L31,80 Z" />
+    <!-- Lamina direita -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#6366F1"
+        android:strokeWidth="2.6"
+        android:strokeLineJoin="miter"
+        android:pathData="M82,24 L78,30 L74,84 L77,80 Z" />
+    <!-- S geometrico central -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.0"
+        android:strokeLineJoin="miter"
+        android:pathData="M71,33 L46,33 L37,43 L37,54 L61,60 L61,66 L44,66 L36,75 L63,75 L70,67 L70,56 L46,50 L46,44 L64,44 Z" />
+</vector>

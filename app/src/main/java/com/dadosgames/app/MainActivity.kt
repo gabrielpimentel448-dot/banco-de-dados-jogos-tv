@@ -3,6 +3,7 @@ package com.dadosgames.app
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Bundle
@@ -18,9 +19,12 @@ import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var netBadge: TextView
     private lateinit var statusText: TextView
     private lateinit var countText: TextView
     private lateinit var gamesContainer: LinearLayout
+    private lateinit var filterRow: LinearLayout
+    private var selectedFilter = "TODOS"
     private var netCb: ConnectivityManager.NetworkCallback? = null
 
     private val pickGamesLauncher = registerForActivityResult(
@@ -55,55 +59,129 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun roundedBg(fillHex: String, radiusDp: Float, strokeHex: String? = null, strokePx: Int = 2): GradientDrawable {
+        val density = resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * density
+            setColor(Color.parseColor(fillHex))
+            if (strokeHex != null) setStroke(strokePx, Color.parseColor(strokeHex))
+        }
+    }
+
+    private fun gradientBtnBg(startHex: String, endHex: String, radiusDp: Float, strokeHex: String = "#38BDF8"): GradientDrawable {
+        val density = resources.displayMetrics.density
+        return GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor(startHex), Color.parseColor(endHex))).apply {
+            cornerRadius = radiusDp * density
+            setStroke(2, Color.parseColor(strokeHex))
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun buildMainScreen(): ScrollView {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#0A1020"))
+            setBackgroundColor(Color.parseColor("#060A14"))
             isFillViewport = true
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(40, 56, 40, 56)
+            setPadding(dp(18), dp(22), dp(18), dp(28))
         }
-        root.addView(TextView(this).apply {
-            text = "Dados Games v1.0"
-            textSize = 26f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#38BDF8"))
-        })
-        root.addView(TextView(this).apply {
-            text = "Conexão Wi-Fi & Internet Automática • Smart TV Philco 40\""
-            textSize = 13f
-            setTextColor(Color.parseColor("#CBD5E1"))
-            setPadding(0, 6, 0, 22)
-        })
 
+        // CABECALHO COM LOGO NEON |S|
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(16))
+        }
+        header.addView(BrandLogoView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginEnd = dp(12) }
+        })
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(this).apply {
+            text = "Dados Games v1.0"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        titleCol.addView(TextView(this).apply {
+            text = "Banco de Jogos Wi-Fi • Smart TV Philco 40\""
+            textSize = 12f
+            setTextColor(Color.parseColor("#94A3B8"))
+        })
+        header.addView(titleCol)
+
+        netBadge = TextView(this).apply {
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = roundedBg("#065F46", 99f, "#34D399", 2)
+        }
+        header.addView(netBadge)
+        root.addView(header)
+
+        // CARD DE STATUS WI-FI AUTOMATICO
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#111B33"))
-            setPadding(30, 26, 30, 26)
+            background = roundedBg("#0F172A", 16f, "#1E3A8A", 2)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
         }
         statusText = TextView(this).apply {
-            textSize = 14f
+            textSize = 13.5f
             setTextColor(Color.parseColor("#E2E8F0"))
-            setLineSpacing(6f, 1.15f)
+            setLineSpacing(5f, 1.2f)
         }
         card.addView(statusText)
         root.addView(card)
-        root.addView(TextView(this).apply { text = ""; textSize = 8f })
 
-        root.addView(Button(this).apply {
-            text = "+ CARREGAR ARQUIVO(S) DE JOGO"
-            setBackgroundColor(Color.parseColor("#0284C7"))
-            setTextColor(Color.WHITE)
-            setPadding(24, 24, 24, 24)
-            setOnClickListener { pickGamesLauncher.launch(arrayOf("*/*")) }
-        })
-
-        countText = TextView(this).apply {
-            textSize = 16f
+        // BOTOES PRINCIPAIS ARREDONDADOS
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(14), 0, dp(10))
+        }
+        btnRow.addView(Button(this).apply {
+            text = "+ CARREGAR JOGO(S)"
+            isAllCaps = false
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setPadding(0, 24, 0, 12)
+            background = gradientBtnBg("#0284C7", "#6D28D9", 14f, "#38BDF8")
+            layoutParams = LinearLayout.LayoutParams(0, dp(52), 1.45f).apply { marginEnd = dp(8) }
+            setOnClickListener { pickGamesLauncher.launch(arrayOf("*/*")) }
+        })
+        btnRow.addView(Button(this).apply {
+            text = "↻ REENVIAR P/ TV"
+            isAllCaps = false
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#38BDF8"))
+            background = roundedBg("#111B33", 14f, "#38BDF8", 2)
+            layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
+            setOnClickListener {
+                DadosGamesServerService.start(this@MainActivity)
+                Toast.makeText(this@MainActivity, "Lista reenviada na rede Wi-Fi para a TV Philco!", Toast.LENGTH_SHORT).show()
+                refreshUi()
+            }
+        })
+        root.addView(btnRow)
+
+        // FILTROS RAPIDOS POR PLATAFORMA
+        filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, dp(14))
+        }
+        root.addView(filterRow)
+
+        countText = TextView(this).apply {
+            textSize = 15.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, dp(10))
         }
         root.addView(countText)
 
@@ -113,26 +191,66 @@ class MainActivity : AppCompatActivity() {
         return scroll
     }
 
+    private fun renderFilters() {
+        filterRow.removeAllViews()
+        val options = listOf("TODOS" to "Todos", "PS4/PS5" to "PS4/PS5", "PS2/PS3" to "PS2/PS3", "SAVE" to "Saves")
+        for ((key, label) in options) {
+            val active = (selectedFilter == key)
+            filterRow.addView(TextView(this).apply {
+                text = label
+                textSize = 12f
+                typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (active) Color.WHITE else Color.parseColor("#94A3B8"))
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(7), dp(12), dp(7))
+                background = if (active) gradientBtnBg("#0284C7", "#7C3AED", 99f, "#FFFFFF")
+                else roundedBg("#0F172A", 99f, "#273452", 1)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    selectedFilter = key
+                    refreshUi()
+                }
+            })
+        }
+    }
+
     private fun refreshUi() {
+        renderFilters()
         val st = AutoWifiNetworkEngine.getStatus(this)
-        val inet = if (st.hasInternet) "Online" else "Rede Local"
+        val inet = if (st.hasInternet) "Internet OK" else "Rede Local"
+        netBadge.text = if (st.connected) "● ${st.transport}" else "○ Offline"
+        netBadge.background = if (st.connected) roundedBg("#065F46", 99f, "#34D399", 2) else roundedBg("#7F1D1D", 99f, "#F87171", 2)
+
         statusText.text = buildString {
-            append(if (st.connected) "● ${st.transport} CONECTADO ($inet)" else "○ AGUARDANDO WI-FI")
-            append("\nIP automático do celular: ${st.ipAddress}:${DadosGamesServerService.HTTP_WS_PORT}")
-            append("\nPareamento automático com a TV Philco ativo (sem digitar IP)")
+            append(if (st.connected) "● Conectado automaticamente ($inet)" else "○ Aguardando rede Wi-Fi do celular")
+            append("\nIP local: ${st.ipAddress}:${DadosGamesServerService.HTTP_WS_PORT}")
+            append("\nAnúncio automático para a Smart TV Philco ativo")
         }
 
-        val games = GameCatalogStore.listGames(this)
-        countText.text = "Jogos prontos para a TV (${games.size})"
+        val allGames = GameCatalogStore.listGames(this)
+        val games = when (selectedFilter) {
+            "TODOS" -> allGames
+            "SAVE" -> allGames.filter { it.platform.contains("SAVE", true) }
+            "PS4/PS5" -> allGames.filter { it.platform.contains("PS4", true) || it.platform.contains("PS5", true) }
+            "PS2/PS3" -> allGames.filter { it.platform.contains("PS2", true) || it.platform.contains("PS3", true) }
+            else -> allGames
+        }
+        countText.text = "Jogos prontos para a TV (${games.size}/${allGames.size})"
         gamesContainer.removeAllViews()
 
         if (games.isEmpty()) {
             gamesContainer.addView(TextView(this).apply {
-                text = "Toque em \"+ CARREGAR ARQUIVO(S) DE JOGO\" para escolher jogos do celular. A Smart TV Philco recebe a lista automaticamente."
-                textSize = 14f
+                text = if (allGames.isEmpty()) {
+                    "Toque em \"+ CARREGAR JOGO(S)\" para escolher arquivos do celular. A Smart TV Philco recebe a lista automaticamente."
+                } else {
+                    "Nenhum arquivo nessa categoria."
+                }
+                textSize = 13.5f
                 setTextColor(Color.parseColor("#94A3B8"))
-                setBackgroundColor(Color.parseColor("#111B33"))
-                setPadding(26, 26, 26, 26)
+                background = roundedBg("#0F172A", 14f, "#1E293B", 2)
+                setPadding(dp(18), dp(20), dp(18), dp(20))
             })
             return
         }
@@ -141,31 +259,35 @@ class MainActivity : AppCompatActivity() {
             val itemRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundColor(Color.parseColor("#111B33"))
-                setPadding(24, 18, 18, 18)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 12 }
+                background = roundedBg("#0F172A", 14f, "#273452", 2)
+                setPadding(dp(14), dp(12), dp(12), dp(12))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(10)
+                }
             }
             val info = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
             }
             info.addView(TextView(this).apply {
                 text = g.name
-                textSize = 15f
+                textSize = 14.5f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
             })
             info.addView(TextView(this).apply {
-                text = "${g.platform} • ${GameCatalogStore.formatSize(g.sizeBytes)}"
+                text = "${g.platform}  •  ${GameCatalogStore.formatSize(g.sizeBytes)}"
                 textSize = 12f
                 setTextColor(Color.parseColor("#38BDF8"))
-                setPadding(0, 4, 0, 0)
+                setPadding(0, dp(3), 0, 0)
             })
             itemRow.addView(info)
             itemRow.addView(Button(this).apply {
-                text = "X"
-                setBackgroundColor(Color.parseColor("#7F1D1D"))
+                text = "✕"
+                textSize = 14f
                 setTextColor(Color.WHITE)
+                background = roundedBg("#7F1D1D", 99f, "#EF4444", 2)
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
                 setOnClickListener {
                     GameCatalogStore.removeById(this@MainActivity, g.id)
                     refreshUi()
