@@ -52,6 +52,7 @@ class DadosGamesServerService : Service() {
     }
 
     private val running = AtomicBoolean(false)
+    private val saveRepo by lazy { DadosGamesSaveRepository(this) }
     private val executor = Executors.newCachedThreadPool()
     private var httpServer: ServerSocket? = null
     private var udpDiscovery: DatagramSocket? = null
@@ -195,8 +196,44 @@ class DadosGamesServerService : Service() {
                 method == "GET" && path == "/api/library" -> writeHttpJson(output, 200, GameCatalogStore.toLibraryJson(this))
                 method == "GET" && path.startsWith("/api/games/") && path.endsWith("/download") -> {
                     val id = path.removePrefix("/api/games/").removeSuffix("/download").trim('/')
-                    streamGameToTv(output, id)
+                    streamGameToTv(output, id, headers["range"])
                 }
+                                method == "GET" && path.startsWith("/api/games/") && path.endsWith("/stream") -> {
+                    val id = path.removePrefix("/api/games/").removeSuffix("/stream").trim('/')
+                    streamGameToTv(output, id, headers["range"])
+                }
+                method == "GET" && path.startsWith("/api/games/") && path.endsWith("/cover") -> {
+                    val id = path.removePrefix("/api/games/").removeSuffix("/cover").trim('/')
+                    writeLightCoverSvg(output, id)
+                }
+                method == "GET" && path == "/api/saves" -> writeHttpJson(output, 200, saveRepo.listSaves())
+                method == "GET" && path.startsWith("/api/saves/") -> {
+                    val id = path.removePrefix("/api/saves/").trim('/')
+                    writeHttpJson(output, 200, saveRepo.listSaves(id))
+                }
+                method == "POST" && path == "/api/saves" -> {
+                    val raw = bodyBytes.toString(Charsets.UTF_8).trim()
+                    if (raw.startsWith("{")) {
+                        val obj = JSONObject(raw)
+                        val gameId = obj.optString("gameId", "global").ifBlank { "global" }
+                        val stage = obj.optString("stage", obj.optString("level", ""))
+                        val res = saveRepo.saveStageJson(gameId, stage, raw)
+                        writeHttpJson(output, 200, res.toString())
+                    } else writeHttpJson(output, 400, """{"ok":false,"error":"JSON invalido"}""")
+                }
+                method == "GET" && path == "/api/runtime/status" -> writeHttpJson(output, 200, PhoneGameRuntimeEngine.statusJson(this))
+                method == "POST" && path == "/api/runtime/launch" -> {
+                    val raw = bodyBytes.toString(Charsets.UTF_8).trim()
+                    val gid = if (raw.startsWith("{")) JSONObject(raw).optString("gameId") else ""
+                    val res = PhoneGameRuntimeEngine.launch(this, gid)
+                    writeHttpJson(output, if (res.optBoolean("ok")) 200 else 404, res.toString())
+                }
+                method == "POST" && path == "/api/runtime/stop" -> writeHttpJson(output, 200, PhoneGameRuntimeEngine.stop().toString())
+                method == "GET" && path.startsWith("/play/") -> {
+                    val id = path.removePrefix("/play/").trim('/')
+                    servePlayableHtml(output, id)
+                }
+                method == "GET" && path == "/api/vpu/status" -> writeHttpJson(output, 200, DadosGamesVpuProcessor.statusJson(this))
                 method == "GET" && path == "/api/config" -> writeHttpJson(output, 200, GraphicsProfileStore.toJson(this).toString())
                 method == "POST" && path == "/api/config" -> {
                     val raw = bodyBytes.toString(Charsets.UTF_8).trim()
@@ -213,7 +250,7 @@ class DadosGamesServerService : Service() {
         }
     }
 
-    private fun streamGameToTv(output: OutputStream, id: String) {
+    private fun streamGameToTv(output: OutputStream, id: String, rangeHeader: String? = null) {
         val game = GameCatalogStore.getById(this, id)
         if (game == null) {
             writeHttpJson(output, 404, """{"error":"Jogo nao encontrado"}""")
@@ -227,7 +264,26 @@ class DadosGamesServerService : Service() {
         inputStream.use { stream ->
             val safeName = game.name.replace("\"", "_")
             val lenHeader = if (game.sizeBytes > 0L) "Content-Length: ${game.sizeBytes}\r\n" else ""
-            val header = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=\"$safeName\"\r\n${lenHeader}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+            var startByte = 0L
+            var endByte = if (game.sizeBytes > 0L) game.sizeBytes - 1L else -1L
+            var partial = false
+            if (!rangeHeader.isNullOrBlank() && rangeHeader.startsWith("bytes=") && game.sizeBytes > 0L) {
+                val spec = rangeHeader.removePrefix("bytes=").substringBefore(",").trim().split("-")
+                val s = spec.getOrNull(0)?.toLongOrNull()
+                val e = spec.getOrNull(1)?.toLongOrNull()
+                if (s != null && s >= 0L && s < game.sizeBytes) {
+                    startByte = s
+                    if (e != null && e >= s && e < game.sizeBytes) endByte = e
+                    partial = true
+                }
+            }
+            if (startByte > 0L) stream.skip(startByte)
+            val contentLen = if (endByte >= startByte) (endByte - startByte + 1L) else game.sizeBytes
+            val statusLine = if (partial) "HTTP/1.1 206 Partial Content" else "HTTP/1.1 200 OK"
+            val rangeLine = if (partial) "Content-Range: bytes $startByte-$endByte/${game.sizeBytes}\r\n" else ""
+            val lenLine = if (contentLen > 0L) "Content-Length: $contentLen\r\n" else lenHeader
+            val header = "$statusLine\r\nContent-Type: application/octet-stream\r\nAccept-Ranges: bytes\r\n$rangeLine$lenLine" +
+                "Content-Disposition: inline; filename=\"$safeName\"\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
             output.write(header.toByteArray(Charsets.UTF_8))
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -255,7 +311,10 @@ class DadosGamesServerService : Service() {
                 0x8 -> break
                 0x9 -> sendWsFrame(output, 0xA, frame.second)
                 0x1 -> sendWsFrame(output, 0x1, GameCatalogStore.toLibraryJson(this).toByteArray(Charsets.UTF_8))
-                0x2 -> sendWsFrame(output, 0x1, """{"type":"DGM1_FRAME_OK","size":${frame.second.size}}""".toByteArray(Charsets.UTF_8))
+                0x2 -> {
+                    val res = saveRepo.saveBinaryFrame("ws_dgm1", "dgm1_live", frame.second, "ws_binary")
+                    sendWsFrame(output, 0x1, res.put("type", "DGM1_SAVED").toString().toByteArray(Charsets.UTF_8))
+                }
             }
         }
     }
