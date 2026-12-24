@@ -1,5 +1,7 @@
 package com.dadosgames.app
 
+import android.widget.Toast
+
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.LinearLayout
@@ -11,6 +13,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DadosGamesServerService.start(this)
+        val localIp = NetworkUtils.getLocalWifiIp(this)
+        Toast.makeText(this, "Dados Games Online: http://$localIp:8766", Toast.LENGTH_LONG).show()
         walStore = DadosGamesWalStore(this)
 
         val root = LinearLayout(this).apply {
