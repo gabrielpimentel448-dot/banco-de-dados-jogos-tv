@@ -197,7 +197,7 @@ class DadosGamesServerService : Service() {
                     val id = path.removePrefix("/api/games/").removeSuffix("/download").trim('/')
                     streamGameToTv(output, id)
                 }
-                method == "GET" && path == "/api/config" -> writeHttpJson(output, 200, currentConfigJson)
+                method == "GET" && path == "/api/config" -> writeHttpJson(output, 200, GraphicsProfileStore.toJson(this).toString())
                 method == "POST" && path == "/api/config" -> {
                     val raw = bodyBytes.toString(Charsets.UTF_8).trim()
                     if (raw.startsWith("{")) {

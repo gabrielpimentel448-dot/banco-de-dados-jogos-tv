@@ -169,6 +169,15 @@ class MainActivity : AppCompatActivity() {
             }
         })
         root.addView(btnRow)
+        root.addView(Button(this).apply {
+            text = "⚙ PERFIS GRÁFICOS (shadPS4 / VPU / Aether v5)"
+            isAllCaps = false; textSize = 12.5f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#E2E8F0"))
+            background = roundedBg("#0F172A", 12f, "#7C3AED", 2)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { bottomMargin = dp(10) }
+            setOnClickListener { GraphicsProfileDialogHelper.show(this@MainActivity) { refreshUi() } }
+        })
+
 
         // FILTROS RAPIDOS POR PLATAFORMA
         filterRow = LinearLayout(this).apply {

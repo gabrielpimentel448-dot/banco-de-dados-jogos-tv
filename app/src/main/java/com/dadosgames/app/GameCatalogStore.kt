@@ -147,7 +147,7 @@ object GameCatalogStore {
             .put("role", "phone_db")
             .put("count", list.size)
             .put("baseUrl", "http://$ip:$port")
-            .put("config", JSONObject().put("quality", "1080p60").put("codec", "CODEC_ZSTD_FULL").put("token", DadosGamesServerService.AUTH_TOKEN))
+            .put("config", GraphicsProfileStore.toJson(context))
             .put("games", gamesArr)
             .toString()
     }
