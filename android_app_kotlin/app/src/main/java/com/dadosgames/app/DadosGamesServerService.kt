@@ -346,6 +346,44 @@ class DadosGamesServerService : Service() {
         return buf
     }
 
+
+    private fun writeLightCoverSvg(output: OutputStream, id: String) {
+        val g = GameCatalogStore.getById(this, id)
+        val title = (g?.name ?: "Jogo").take(26).replace("<", "").replace(">", "").replace("&", "e")
+        val sysTag = (g?.platform ?: "PS5").replace("<", "").replace(">", "")
+        val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"320\" height=\"180\" viewBox=\"0 0 320 180\">" +
+            "<defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#060A18\"/><stop offset=\"1\" stop-color=\"#3B0764\"/></linearGradient></defs>" +
+            "<rect width=\"320\" height=\"180\" rx=\"18\" fill=\"url(#g)\" stroke=\"#38BDF8\" stroke-width=\"4\"/>" +
+            "<text x=\"24\" y=\"52\" fill=\"#38BDF8\" font-family=\"sans-serif\" font-size=\"18\" font-weight=\"bold\">$sysTag</text>" +
+            "<text x=\"24\" y=\"112\" fill=\"#FFFFFF\" font-family=\"sans-serif\" font-size=\"20\" font-weight=\"bold\">$title</text>" +
+            "<text x=\"24\" y=\"150\" fill=\"#94A3B8\" font-family=\"sans-serif\" font-size=\"13\">Hospedado em tempo real • Dados Games</text></svg>"
+        val body = svg.toByteArray(Charsets.UTF_8)
+        val header = "HTTP/1.1 200 OK\r\nContent-Type: image/svg+xml; charset=utf-8\r\nContent-Length: ${body.size}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        output.write(header.toByteArray(Charsets.UTF_8))
+        output.write(body)
+        output.flush()
+    }
+
+    private fun servePlayableHtml(output: OutputStream, id: String) {
+        val g = GameCatalogStore.getById(this, id)
+        if (g == null) {
+            writeHttpJson(output, 404, "{\"error\":\"Jogo nao encontrado\"}")
+            return
+        }
+        val stream = try { contentResolver.openInputStream(Uri.parse(g.uriString)) } catch (_: Exception) { null }
+        if (stream == null) {
+            writeHttpJson(output, 410, "{\"error\":\"Permissao expirada. Reimporte o arquivo.\"}")
+            return
+        }
+        stream.use { input ->
+            val bytes = input.readBytes()
+            val header = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+            output.write(header.toByteArray(Charsets.UTF_8))
+            output.write(bytes)
+            output.flush()
+        }
+    }
+
     private fun writeHttpJson(output: OutputStream, status: Int, json: String) {
         val body = json.toByteArray(Charsets.UTF_8)
         val statusText = when (status) { 200 -> "OK"; 400 -> "Bad Request"; 410 -> "Gone"; else -> "Not Found" }
