@@ -305,4 +305,50 @@ class MainActivity : AppCompatActivity() {
             gamesContainer.addView(itemRow)
         }
     }
+
+    override fun onPostCreate(savedInstanceState: android.os.Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        attachBinaryAndWifiHud()
+        BinaryGameProcessorEngine.getInstance(this).processAllKnownFoldersAsync(null)
+    }
+
+    private fun attachBinaryAndWifiHud() {
+        try {
+            val bar = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                setPadding(12, 8, 12, 8)
+            }
+            val btnBin = android.widget.Button(this).apply {
+                text = "⚡ Binário TV"
+                textSize = 11f
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(android.graphics.Color.parseColor("#CC0B3D91"))
+                setOnClickListener {
+                    BinaryGameProcessorEngine.getInstance(this@MainActivity)
+                        .processAllKnownFoldersAsync(this@MainActivity)
+                }
+            }
+            val btnWifi = android.widget.Button(this).apply {
+                text = "📶 Wi-Fi"
+                textSize = 11f
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(android.graphics.Color.parseColor("#CC0A6E7A"))
+                setOnClickListener {
+                    WifiSelectorHelper.showWifiDialog(this@MainActivity)
+                }
+            }
+            bar.addView(btnBin)
+            bar.addView(btnWifi)
+            val lp = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM or android.view.Gravity.END
+            ).apply {
+                setMargins(0, 0, 20, 24)
+            }
+            addContentView(bar, lp)
+        } catch (_: Exception) {
+        }
+    }
+
 }
