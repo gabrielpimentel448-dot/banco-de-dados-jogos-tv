@@ -14,6 +14,29 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    
+    <queries>
+        <package android:name="xyz.aethersx2.android" />
+        <package android:name="com.aethersx2.android" />
+        <package android:name="xyz.nethersx2.android" />
+        <package android:name="net.pcsx2.android" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="com.github.stenzek.duckstation" />
+        <package android:name="com.epsxe.ePSXe" />
+        <package android:name="com.emulator.fpse" />
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.ra32" />
+        <package android:name="com.swordfish.lemuroid" />
+    </queries>
+
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+
     <application android:label="Dados Games" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar" android:icon="@drawable/ic_ps5_neon_minimal" android:roundIcon="@drawable/ic_ps5_neon_minimal">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -23,5 +46,11 @@
             </intent-filter>
         </activity>
         <service android:name=".DadosGamesServerService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync" />
+    
+        <service
+            android:name=".ScreenBroadcastService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
     </application>
 </manifest>

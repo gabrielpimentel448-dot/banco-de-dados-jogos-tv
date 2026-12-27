@@ -308,11 +308,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPostCreate(savedInstanceState: android.os.Bundle?) {
         super.onPostCreate(savedInstanceState)
-        attachBinaryAndWifiHud()
+        DgQuickBarHelper.attach(this)
+        DgQuickBarHelper.attach(this)
         BinaryGameProcessorEngine.getInstance(this).processAllKnownFoldersAsync(null)
     }
 
-    private fun attachBinaryAndWifiHud() {
+    private fun DgQuickBarHelper.attach(this) {
         try {
             val bar = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
@@ -349,6 +350,33 @@ class MainActivity : AppCompatActivity() {
             addContentView(bar, lp)
         } catch (_: Exception) {
         }
+    }
+
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == EmulatorHubDialog.REQ_MEDIA_PROJECTION && resultCode == RESULT_OK && data != null) {
+            ScreenBroadcastService.start(this, resultCode, data)
+            android.widget.Toast.makeText(this, "Stream v5 ativo!", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun DgQuickBarHelper.attach(this) {
+        try {
+            val btn = android.widget.Button(this).apply {
+                text = "🎮 v5 & TV"
+                textSize = 11f
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(android.graphics.Color.parseColor("#CC4C1D95"))
+                setOnClickListener { EmulatorHubDialog.show(this@MainActivity) }
+            }
+            val lp = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM or android.view.Gravity.START
+            ).apply { setMargins(20, 0, 0, 24) }
+            addContentView(btn, lp)
+        } catch (_: Exception) {}
     }
 
 }
