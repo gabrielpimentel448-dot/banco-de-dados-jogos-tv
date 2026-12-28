@@ -313,7 +313,7 @@ class MainActivity : AppCompatActivity() {
         BinaryGameProcessorEngine.getInstance(this).processAllKnownFoldersAsync(null)
     }
 
-    private fun DgQuickBarHelper.attach(this) {
+    private fun attachLegacyRemoved_1() {
         try {
             val bar = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
@@ -361,7 +361,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun DgQuickBarHelper.attach(this) {
+    private fun attachLegacyRemoved_2() {
         try {
             val btn = android.widget.Button(this).apply {
                 text = "🎮 v5 & TV"
